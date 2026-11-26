@@ -789,7 +789,8 @@ function getRecentPoseFrequency() {
 }
 
 function makeRoutine(poses, options) {
-  const { level, goal, bodyArea, intensity, count } = options;
+  const { level, goal, bodyArea, intensity } = options;
+  let count = options.count || 6;
   const lotus = poses.find((pose) => pose.english_name === "Lotus");
   const corpse = poses.find((pose) => pose.english_name === "Corpse");
 
@@ -815,25 +816,20 @@ function makeRoutine(poses, options) {
     };
   }
 
-if (matching.length < count) {
-  const availableCounts = [4, 6, 8, 10, 12]
-    .filter((n) => n <= matching.length);
-
-  const recommendedCount = availableCounts.length
-    ? Math.max(...availableCounts)
-    : null;
-
-  const countSuggestion = recommendedCount
-    ? `자세 수를 ${recommendedCount}개로 줄이거나`
-    : `자세 수 조건을 조정하거나`;
-
-  return {
-    routine: [],
-    matchingCount: matching.length,
-    selectedCount: 0,
-    reason: `조건에 맞는 자세가 ${matching.length}개입니다. ${count}개 루틴을 만들려면 ${countSuggestion}, 필터 조건 하나를 '전체'로 변경해 주세요.`
-  };
-}
+  // 자세 수는 사용자가 고르지 않는다. 기본 6개로 만들고,
+  // 후보가 부족하면 만들 수 있는 가장 큰 짝수 개수(최소 4개)로 자동으로 줄인다.
+  if (matching.length < count) {
+    const availableCounts = [4, 6, 8, 10, 12].filter((n) => n <= matching.length);
+    if (!availableCounts.length) {
+      return {
+        routine: [],
+        matchingCount: matching.length,
+        selectedCount: 0,
+        reason: `조건에 맞는 자세가 ${matching.length}개뿐이라 루틴을 만들 수 없습니다. 필터 조건 하나를 '전체'로 변경해 주세요.`
+      };
+    }
+    count = Math.max(...availableCounts);
+  }
 
   const plan = routineRolePlan(count);
   const recentFrequency = getRecentPoseFrequency();
@@ -850,7 +846,7 @@ if (matching.length < count) {
       routine: [],
       matchingCount: matching.length,
       selectedCount: 0,
-      reason: "조건에 맞는 자세 수가 부족하거나 연결 가능한 조합이 없습니다. 조건을 하나 줄이거나 자세 수를 낮춰보세요."
+      reason: "조건에 맞는 자세로 연결 가능한 조합이 없습니다. 필터 조건 하나를 '전체'로 변경해 주세요."
     };
   }
 
@@ -1035,11 +1031,9 @@ if (name) {
       const createRoutineButton = document.querySelector('#create-routine');
       createRoutineButton?.addEventListener('click', () => {
         const level = document.querySelector('#routine-level')?.value || '';
-        const goal = document.querySelector('#routine-goal')?.value || '';
         const bodyArea = document.querySelector('#routine-body')?.value || '';
         const intensity = document.querySelector('#routine-intensity')?.value || '';
-        const count = Number(document.querySelector('#routine-count')?.value || 6);
-        const { routine, matchingCount, selectedCount, reason } = makeRoutine(poses, { level, goal, bodyArea, intensity, count });
+        const { routine, matchingCount, selectedCount, reason } = makeRoutine(poses, { level, bodyArea, intensity, count: 6 });
         renderRoutine(routine, matchingCount, selectedCount, reason);
       });
 
